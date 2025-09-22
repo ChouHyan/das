@@ -1,0 +1,249 @@
+<?xml version='1.0' encoding='utf-8'?>
+<RCC version="1.0">
+
+  <qresource>
+    <file>styles/freecad-dark.qss</file>
+    <file>styles/freecad-light.qss</file>
+  </qresource>
+  <qresource prefix="/icons">
+    <file alias="app">icons/icon.png</file>
+
+
+    <file alias="close">icons/close.svg</file>
+
+
+    <file alias="setting">icons/setting.svg</file>
+
+    <file alias="edfa-setting">icons/edfa-setting.svg</file>
+
+    <file alias="save-setting">icons/save-setting.svg</file>
+
+    <file alias="plot-setting">icons/plot-setting.svg</file>
+    <file alias="network-setting">icons/network-setting.svg</file>
+
+
+    <file alias="single-view">icons/single-view.svg</file>
+
+    <file alias="multi-view">icons/multi-view.svg</file>
+
+
+    <file alias="help">icons/help.svg</file>
+
+    <file alias="system">icons/system.svg</file>
+
+    <file alias="about">icons/about.svg</file>
+
+
+    <file alias="start">icons/start.svg</file>
+
+    <file alias="stop">icons/stop.svg</file>
+
+    <file alias="audio-on">icons/audio-on.svg</file>
+
+    <file alias="audio-off">icons/audio-off.svg</file>
+
+  </qresource>
+
+  <qresource prefix="/data">
+    <file alias="d">data/d.csv</file>
+
+  </qresource>
+
+  <qresource prefix="/images_classic">
+    
+  <file alias="undock-darkgray.png">styles/images_classic/undock-darkgray.png</file>
+<file alias="checkbox-indeterminate-blue.png">styles/images_classic/checkbox-indeterminate-blue.png</file>
+<file alias="background_freecad_dark.png">styles/images_classic/background_freecad_dark.png</file>
+<file alias="qsint_header_unfoldover_blue-dark.png">styles/images_classic/qsint_header_unfoldover_blue-dark.png</file>
+<file alias="splitter_vertical-black.png">styles/images_classic/splitter_vertical-black.png</file>
+<file alias="arrow-left-black.png">styles/images_classic/arrow-left-black.png</file>
+<file alias="splitter_horizontal-blue.png">styles/images_classic/splitter_horizontal-blue.png</file>
+<file alias="taskshow-blue.png">styles/images_classic/taskshow-blue.png</file>
+<file alias="undock-black-lightgray.png">styles/images_classic/undock-black-lightgray.png</file>
+<file alias="overlay-white.png">styles/images_classic/overlay-white.png</file>
+<file alias="overlay_lighter.png">styles/images_classic/overlay_lighter.png</file>
+<file alias="more-white.png">styles/images_classic/more-white.png</file>
+<file alias="checkbox-checked-white.png">styles/images_classic/checkbox-checked-white.png</file>
+<file alias="overlay-lightgray.png">styles/images_classic/overlay-lightgray.png</file>
+<file alias="taskshow-white.png">styles/images_classic/taskshow-white.png</file>
+<file alias="taskshow-darkgray.png">styles/images_classic/taskshow-darkgray.png</file>
+<file alias="splitter_horizontal-white.png">styles/images_classic/splitter_horizontal-white.png</file>
+<file alias="mode-blue.png">styles/images_classic/mode-blue.png</file>
+<file alias="arrow-double-leftright-white.png">styles/images_classic/arrow-double-leftright-white.png</file>
+<file alias="more-darkgray.png">styles/images_classic/more-darkgray.png</file>
+<file alias="checkbox-empty-lightgray.png">styles/images_classic/checkbox-empty-lightgray.png</file>
+<file alias="qsint_header_fold_blue-blue.png">styles/images_classic/qsint_header_fold_blue-blue.png</file>
+<file alias="arrow-left-blue.png">styles/images_classic/arrow-left-blue.png</file>
+<file alias="close-white.png">styles/images_classic/close-white.png</file>
+<file alias="arrow-leftdown-blue.png">styles/images_classic/arrow-leftdown-blue.png</file>
+<file alias="hsepartoolbar-black.png">styles/images_classic/hsepartoolbar-black.png</file>
+<file alias="editshow-white.png">styles/images_classic/editshow-white.png</file>
+<file alias="arrow-double-leftright-blue.png">styles/images_classic/arrow-double-leftright-blue.png</file>
+<file alias="splitter_horizontal-lightgray.png">styles/images_classic/splitter_horizontal-lightgray.png</file>
+<file alias="radio-unchecked-white.png">styles/images_classic/radio-unchecked-white.png</file>
+<file alias="checkbox-indeterminate-white.png">styles/images_classic/checkbox-indeterminate-white.png</file>
+<file alias="arrow-right-black.png">styles/images_classic/arrow-right-black.png</file>
+<file alias="radio-unchecked-lightgray.png">styles/images_classic/radio-unchecked-lightgray.png</file>
+<file alias="radio-checked-black.png">styles/images_classic/radio-checked-black.png</file>
+<file alias="edithide-blue.png">styles/images_classic/edithide-blue.png</file>
+<file alias="qsint_header_unfold_darkgray.png">styles/images_classic/qsint_header_unfold_darkgray.png</file>
+<file alias="background_freecad.png">styles/images_classic/background_freecad.png</file>
+<file alias="arrow-right-lightgray.png">styles/images_classic/arrow-right-lightgray.png</file>
+<file alias="radio-checked-blue.png">styles/images_classic/radio-checked-blue.png</file>
+<file alias="mode-darkgray.png">styles/images_classic/mode-darkgray.png</file>
+<file alias="arrow-right-darkgray.png">styles/images_classic/arrow-right-darkgray.png</file>
+<file alias="checkbox-checked-lightgray.png">styles/images_classic/checkbox-checked-lightgray.png</file>
+<file alias="close-blue.png">styles/images_classic/close-blue.png</file>
+<file alias="arrow-down-black.png">styles/images_classic/arrow-down-black.png</file>
+<file alias="mode-white.png">styles/images_classic/mode-white.png</file>
+<file alias="float-lightgray.png">styles/images_classic/float-lightgray.png</file>
+<file alias="arrow-leftdown-darkgray.png">styles/images_classic/arrow-leftdown-darkgray.png</file>
+<file alias="arrow-leftdown-lightgray.png">styles/images_classic/arrow-leftdown-lightgray.png</file>
+<file alias="qsint_header_unfold_blue-dark.png">styles/images_classic/qsint_header_unfold_blue-dark.png</file>
+<file alias="arrow-up-black.png">styles/images_classic/arrow-up-black.png</file>
+<file alias="vmovetoolbar-lightgray.png">styles/images_classic/vmovetoolbar-lightgray.png</file>
+<file alias="checkbox-empty-white.png">styles/images_classic/checkbox-empty-white.png</file>
+<file alias="float-blue.png">styles/images_classic/float-blue.png</file>
+<file alias="undock-white.png">styles/images_classic/undock-white.png</file>
+<file alias="qsint_header_unfold_blue-light.png">styles/images_classic/qsint_header_unfold_blue-light.png</file>
+<file alias="overlay-blue.png">styles/images_classic/overlay-blue.png</file>
+<file alias="icons classic.svg">styles/images_classic/icons classic.svg</file>
+<file alias="checkbox-checked-darkgray.png">styles/images_classic/checkbox-checked-darkgray.png</file>
+<file alias="close-red.png">styles/images_classic/close-red.png</file>
+<file alias="indeterminate-mark-white.png">styles/images_classic/indeterminate-mark-white.png</file>
+<file alias="check-mark-white.png">styles/images_classic/check-mark-white.png</file>
+<file alias="arrow-double-leftright-lightgray.png">styles/images_classic/arrow-double-leftright-lightgray.png</file>
+<file alias="qsint_header_unfold_blue-blue.png">styles/images_classic/qsint_header_unfold_blue-blue.png</file>
+<file alias="sizegrip-white.png">styles/images_classic/sizegrip-white.png</file>
+<file alias="autohide-blue.png">styles/images_classic/autohide-blue.png</file>
+<file alias="undock-blue.png">styles/images_classic/undock-blue.png</file>
+<file alias="vsepartoolbar-white.png">styles/images_classic/vsepartoolbar-white.png</file>
+<file alias="float-black.png">styles/images_classic/float-black.png</file>
+<file alias="taskshow-lightgray.png">styles/images_classic/taskshow-lightgray.png</file>
+<file alias="vmovetoolbar-black.png">styles/images_classic/vmovetoolbar-black.png</file>
+<file alias="hsepartoolbar-darkgray.png">styles/images_classic/hsepartoolbar-darkgray.png</file>
+<file alias="hsepartoolbar-blue.png">styles/images_classic/hsepartoolbar-blue.png</file>
+<file alias="float-darkgray.png">styles/images_classic/float-darkgray.png</file>
+<file alias="transparent-white.png">styles/images_classic/transparent-white.png</file>
+<file alias="edithide-lightgray.png">styles/images_classic/edithide-lightgray.png</file>
+<file alias="indeterminate-mark-lightgray.png">styles/images_classic/indeterminate-mark-lightgray.png</file>
+<file alias="checkbox-checked-blue.png">styles/images_classic/checkbox-checked-blue.png</file>
+<file alias="hmovetoolbar-black.png">styles/images_classic/hmovetoolbar-black.png</file>
+<file alias="vsepartoolbar-blue.png">styles/images_classic/vsepartoolbar-blue.png</file>
+<file alias="qsint_header_fold_blue-light.png">styles/images_classic/qsint_header_fold_blue-light.png</file>
+<file alias="autohide-black.png">styles/images_classic/autohide-black.png</file>
+<file alias="editshow-blue.png">styles/images_classic/editshow-blue.png</file>
+<file alias="indeterminate-mark-blue.png">styles/images_classic/indeterminate-mark-blue.png</file>
+<file alias="arrow-rightdown-white.png">styles/images_classic/arrow-rightdown-white.png</file>
+<file alias="background_freecad_light.png">styles/images_classic/background_freecad_light.png</file>
+<file alias="arrow-left-darkgray.png">styles/images_classic/arrow-left-darkgray.png</file>
+<file alias="arrow-double-updown-white.png">styles/images_classic/arrow-double-updown-white.png</file>
+<file alias="qsint_header_fold_blue-dark.png">styles/images_classic/qsint_header_fold_blue-dark.png</file>
+<file alias="check-mark-darkgray.png">styles/images_classic/check-mark-darkgray.png</file>
+<file alias="edithide-black.png">styles/images_classic/edithide-black.png</file>
+<file alias="arrow-leftdown-black.png">styles/images_classic/arrow-leftdown-black.png</file>
+<file alias="editshow-lightgray.png">styles/images_classic/editshow-lightgray.png</file>
+<file alias="checkbox-indeterminate-darkgray.png">styles/images_classic/checkbox-indeterminate-darkgray.png</file>
+<file alias="arrow-rightdown-blue.png">styles/images_classic/arrow-rightdown-blue.png</file>
+<file alias="qsint_header_unfold_black.png">styles/images_classic/qsint_header_unfold_black.png</file>
+<file alias="editshow-darkgray.png">styles/images_classic/editshow-darkgray.png</file>
+<file alias="qsint_header_unfoldover_blue-blue.png">styles/images_classic/qsint_header_unfoldover_blue-blue.png</file>
+<file alias="splitter_horizontal-darkgray.png">styles/images_classic/splitter_horizontal-darkgray.png</file>
+<file alias="indeterminate-mark-darkgray.png">styles/images_classic/indeterminate-mark-darkgray.png</file>
+<file alias="qsint_header_fold_white.png">styles/images_classic/qsint_header_fold_white.png</file>
+<file alias="arrow-up-blue.png">styles/images_classic/arrow-up-blue.png</file>
+<file alias="close-lightred.png">styles/images_classic/close-lightred.png</file>
+<file alias="autohide-lightgray.png">styles/images_classic/autohide-lightgray.png</file>
+<file alias="splitter_vertical-white.png">styles/images_classic/splitter_vertical-white.png</file>
+<file alias="arrow-left-white.png">styles/images_classic/arrow-left-white.png</file>
+<file alias="radio-checked-lightgray.png">styles/images_classic/radio-checked-lightgray.png</file>
+<file alias="overlay-black.png">styles/images_classic/overlay-black.png</file>
+<file alias="arrow-rightdown-darkgray.png">styles/images_classic/arrow-rightdown-darkgray.png</file>
+<file alias="checkbox-checked-black.png">styles/images_classic/checkbox-checked-black.png</file>
+<file alias="taskshow-black.png">styles/images_classic/taskshow-black.png</file>
+<file alias="arrow-down-lightgray.png">styles/images_classic/arrow-down-lightgray.png</file>
+<file alias="more-black.png">styles/images_classic/more-black.png</file>
+<file alias="sizegrip-darkgray.png">styles/images_classic/sizegrip-darkgray.png</file>
+<file alias="arrow-double-updown-darkgray.png">styles/images_classic/arrow-double-updown-darkgray.png</file>
+<file alias="splitter_horizontal-black.png">styles/images_classic/splitter_horizontal-black.png</file>
+<file alias="arrow-rightdown-lightgray.png">styles/images_classic/arrow-rightdown-lightgray.png</file>
+<file alias="arrow-double-leftright-black.png">styles/images_classic/arrow-double-leftright-black.png</file>
+<file alias="arrow-down-blue.png">styles/images_classic/arrow-down-blue.png</file>
+<file alias="splitter_vertical-lightgray.png">styles/images_classic/splitter_vertical-lightgray.png</file>
+<file alias="more-black-lightgray.png">styles/images_classic/more-black-lightgray.png</file>
+<file alias="hsepartoolbar-white.png">styles/images_classic/hsepartoolbar-white.png</file>
+<file alias="check-mark-blue.png">styles/images_classic/check-mark-blue.png</file>
+<file alias="hmovetoolbar-lightgray.png">styles/images_classic/hmovetoolbar-lightgray.png</file>
+<file alias="close-black.png">styles/images_classic/close-black.png</file>
+<file alias="sizegrip-lightgray.png">styles/images_classic/sizegrip-lightgray.png</file>
+<file alias="radio-unchecked-black.png">styles/images_classic/radio-unchecked-black.png</file>
+<file alias="arrow-double-leftright-darkgray.png">styles/images_classic/arrow-double-leftright-darkgray.png</file>
+<file alias="editshow-black.png">styles/images_classic/editshow-black.png</file>
+<file alias="radio-unchecked-blue.png">styles/images_classic/radio-unchecked-blue.png</file>
+<file alias="qsint_header_foldover_blue-blue.png">styles/images_classic/qsint_header_foldover_blue-blue.png</file>
+<file alias="checkbox-indeterminate-black.png">styles/images_classic/checkbox-indeterminate-black.png</file>
+<file alias="arrow-left-lightgray.png">styles/images_classic/arrow-left-lightgray.png</file>
+<file alias="close-darkgray.png">styles/images_classic/close-darkgray.png</file>
+<file alias="arrow-right-white.png">styles/images_classic/arrow-right-white.png</file>
+<file alias="hmovetoolbar-blue.png">styles/images_classic/hmovetoolbar-blue.png</file>
+<file alias="arrow-right-blue.png">styles/images_classic/arrow-right-blue.png</file>
+<file alias="radio-checked-white.png">styles/images_classic/radio-checked-white.png</file>
+<file alias="qsint_header_fold_lightgray.png">styles/images_classic/qsint_header_fold_lightgray.png</file>
+<file alias="vsepartoolbar-darkgray.png">styles/images_classic/vsepartoolbar-darkgray.png</file>
+<file alias="mode-black.png">styles/images_classic/mode-black.png</file>
+<file alias="arrow-down-white.png">styles/images_classic/arrow-down-white.png</file>
+<file alias="arrow-double-updown-lightgray.png">styles/images_classic/arrow-double-updown-lightgray.png</file>
+<file alias="radio-unchecked-darkgray.png">styles/images_classic/radio-unchecked-darkgray.png</file>
+<file alias="mode-lightgray.png">styles/images_classic/mode-lightgray.png</file>
+<file alias="checkbox-empty-blue.png">styles/images_classic/checkbox-empty-blue.png</file>
+<file alias="arrow-double-updown-blue.png">styles/images_classic/arrow-double-updown-blue.png</file>
+<file alias="vsepartoolbar-lightgray.png">styles/images_classic/vsepartoolbar-lightgray.png</file>
+<file alias="checkbox-empty-black.png">styles/images_classic/checkbox-empty-black.png</file>
+<file alias="transparent-lightgray.png">styles/images_classic/transparent-lightgray.png</file>
+<file alias="arrow-up-white.png">styles/images_classic/arrow-up-white.png</file>
+<file alias="checkbox-empty-darkgray.png">styles/images_classic/checkbox-empty-darkgray.png</file>
+<file alias="close-darkerred.png">styles/images_classic/close-darkerred.png</file>
+<file alias="edithide-darkgray.png">styles/images_classic/edithide-darkgray.png</file>
+<file alias="undock-black.png">styles/images_classic/undock-black.png</file>
+<file alias="qsint_header_fold_darkgray.png">styles/images_classic/qsint_header_fold_darkgray.png</file>
+<file alias="indeterminate-mark-black.png">styles/images_classic/indeterminate-mark-black.png</file>
+<file alias="sizegrip-blue.png">styles/images_classic/sizegrip-blue.png</file>
+<file alias="splitter_vertical-darkgray.png">styles/images_classic/splitter_vertical-darkgray.png</file>
+<file alias="check-mark-black.png">styles/images_classic/check-mark-black.png</file>
+<file alias="float-white.png">styles/images_classic/float-white.png</file>
+<file alias="vsepartoolbar-black.png">styles/images_classic/vsepartoolbar-black.png</file>
+<file alias="radio-checked-darkgray.png">styles/images_classic/radio-checked-darkgray.png</file>
+<file alias="sizegrip-black.png">styles/images_classic/sizegrip-black.png</file>
+<file alias="hsepartoolbar-lightgray.png">styles/images_classic/hsepartoolbar-lightgray.png</file>
+<file alias="checkbox-indeterminate-lightgray.png">styles/images_classic/checkbox-indeterminate-lightgray.png</file>
+<file alias="arrow-down-darkgray.png">styles/images_classic/arrow-down-darkgray.png</file>
+<file alias="vmovetoolbar-blue.png">styles/images_classic/vmovetoolbar-blue.png</file>
+<file alias="qsint_header_unfoldover_blue-light.png">styles/images_classic/qsint_header_unfoldover_blue-light.png</file>
+<file alias="check-mark-lightgray.png">styles/images_classic/check-mark-lightgray.png</file>
+<file alias="vmovetoolbar-white.png">styles/images_classic/vmovetoolbar-white.png</file>
+<file alias="qsint_header_foldover_blue-dark.png">styles/images_classic/qsint_header_foldover_blue-dark.png</file>
+<file alias="autohide-darkgray.png">styles/images_classic/autohide-darkgray.png</file>
+<file alias="more-blue.png">styles/images_classic/more-blue.png</file>
+<file alias="transparent-black.png">styles/images_classic/transparent-black.png</file>
+<file alias="splitter_vertical-blue.png">styles/images_classic/splitter_vertical-blue.png</file>
+<file alias="hmovetoolbar-white.png">styles/images_classic/hmovetoolbar-white.png</file>
+<file alias="close-lightgray.png">styles/images_classic/close-lightgray.png</file>
+<file alias="qsint_header_unfold_lightgray.png">styles/images_classic/qsint_header_unfold_lightgray.png</file>
+<file alias="autohide-white.png">styles/images_classic/autohide-white.png</file>
+<file alias="transparent.png">styles/images_classic/transparent.png</file>
+<file alias="arrow-double-updown-black.png">styles/images_classic/arrow-double-updown-black.png</file>
+<file alias="arrow-rightdown-black.png">styles/images_classic/arrow-rightdown-black.png</file>
+<file alias="vmovetoolbar-darkgray.png">styles/images_classic/vmovetoolbar-darkgray.png</file>
+<file alias="edithide-white.png">styles/images_classic/edithide-white.png</file>
+<file alias="close-darkred.png">styles/images_classic/close-darkred.png</file>
+<file alias="transparent-blue.png">styles/images_classic/transparent-blue.png</file>
+<file alias="transparent-darkgray.png">styles/images_classic/transparent-darkgray.png</file>
+<file alias="arrow-leftdown-white.png">styles/images_classic/arrow-leftdown-white.png</file>
+<file alias="arrow-up-lightgray.png">styles/images_classic/arrow-up-lightgray.png</file>
+<file alias="hmovetoolbar-darkgray.png">styles/images_classic/hmovetoolbar-darkgray.png</file>
+<file alias="qsint_header_unfold_white.png">styles/images_classic/qsint_header_unfold_white.png</file>
+<file alias="arrow-up-darkgray.png">styles/images_classic/arrow-up-darkgray.png</file>
+<file alias="qsint_header_foldover_blue-light.png">styles/images_classic/qsint_header_foldover_blue-light.png</file>
+<file alias="qsint_header_fold_black.png">styles/images_classic/qsint_header_fold_black.png</file>
+</qresource>
+</RCC>

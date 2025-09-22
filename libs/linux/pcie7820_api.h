@@ -1,0 +1,14 @@
+int pcie7820_open();
+void pcie7820_close();
+int pcie7820_set_trig_dir(unsigned int trig_dir);
+int pcie7820_set_scan_rate(double scan_rate);
+int pcie7820_set_pusle_width(unsigned int pulse_high_width_ns);
+int pcie7820_set_upload_data_param(unsigned int upload_ch_num,unsigned int upload_data_src,unsigned int upload_data_rate);
+int pcie7820_set_points_num_per_scan(unsigned int point_num_per_scan);
+int pcie7820_set_center_freq(unsigned int center_freq_hz);
+int pcie7820_point_num_per_ch_in_buf_query(unsigned int *p_point_num_in_buf_per_ch);
+int pcie7820_read_data(unsigned int point_num_per_ch,short *p_raw_data, unsigned int *p_points_per_ch_returned);
+int pcie7820_start(void);
+int pcie7820_stop(void);
+int pcie7820_test_wr_reg(unsigned int addr,unsigned int data);
+int pcie7820_test_rd_reg(unsigned int addr,unsigned int *p_data);
