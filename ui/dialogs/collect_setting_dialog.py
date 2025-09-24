@@ -539,6 +539,34 @@ class CollectSettingDialog(BaseSettingDialog):
         self.config_manager.save_config()
         logger.info("采集设置已更新")
 
+        # 通知多进程系统更新通道配置
+        if hasattr(self.parent(), 'multiprocess_system') and self.parent().multiprocess_system:
+            try:
+                # 构建通道配置字典
+                channel_config = {
+                    'point_num_per_scan': collect_config.point_num_per_scan,
+                    'scan_rate': collect_config.scan_rate,
+                    'pulse_width': collect_config.pulse_width,
+                    'upload_data_rate': collect_config.upload_data_rate,
+                    'work_mode': collect_config.work_mode,
+                    'fbg_length': collect_config.fbg_length,
+                    'peak_threshold': collect_config.peak_threshold,
+                    'group_count': collect_config.group_count,
+                    'phase_mode': collect_config.phase_mode,
+                    'ste_freq_low': signal_config.ste_freq_low,
+                    'ste_freq_high': signal_config.ste_freq_high
+                }
+                
+                # 更新所有通道的配置
+                for channel_id in [1, 2]:
+                    success = self.parent().multiprocess_system.update_channel_config(channel_id, channel_config)
+                    if success:
+                        logger.info(f"通道 {channel_id} 配置更新成功")
+                    else:
+                        logger.warning(f"通道 {channel_id} 配置更新失败")
+            except Exception as e:
+                logger.error(f"更新多进程系统通道配置时发生异常: {str(e)}")
+
         # 更新寻峰按钮可见性
         self._update_work_mode_status()
 

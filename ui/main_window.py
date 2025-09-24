@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from core.config_manager import ConfigManager, ConfigType
 from core.device_manager import DeviceInitStatus, DeviceManager, DeviceWorkStatus
+from core.ui_integration import MultiProcessDataSystem, UIDataReader
 from core.worker.audio_worker import AudioWorker
 from core.worker.data_process_worker import DataProcessWorker
 from core.worker.network_worker import NetworkWorker
@@ -48,7 +49,9 @@ class MainWindow(QMainWindow):
         # 初始化线程池
         self.thread_pool = QThreadPool().globalInstance()
 
+        # 初始化基础系统
         self._setup_basic()
+        self._init_multiprocess_system()  # 在构造函数中初始化多进程系统
 
         self._setup_action()
         self._setup_ui()
@@ -58,6 +61,9 @@ class MainWindow(QMainWindow):
         self.audio_on = False
         self.collect_on = False
         self.collect_start_time = None  # 添加采集开始时间记录
+        
+        # 多进程模式标志
+        self.multiprocess_mode = False
 
         # 双通道峰值结果
         self.peaks_result1: Optional[PeaksResult] = None
@@ -85,6 +91,10 @@ class MainWindow(QMainWindow):
         self.device_manager: Optional[DeviceManager] = None
         # 初始化配置管理器
         self.config_manager: Optional[ConfigManager] = None
+        
+        # 初始化多进程系统组件
+        self.multiprocess_system: Optional[MultiProcessDataSystem] = None
+        self.ui_data_reader: Optional[UIDataReader] = None
 
     def _setup_timer(self):
         self.timers = []
@@ -146,22 +156,55 @@ class MainWindow(QMainWindow):
             self.status_bar.showMessage(f"初始化UI状态出错: {str(e)}")
 
     def _setup_basic(self):
+        """
+        初始化基础组件（配置管理器和设备管理器）
+        注意：此方法可能被多次调用，需要确保幂等性
+        """
+        # 初始化配置管理器
         if not self.config_manager:
             self.config_manager = ConfigManager()
-        self.config_manager.config_changed.disconnect()
+        # 安全地断开和重新连接信号，避免重复连接
+        try:
+            self.config_manager.config_changed.disconnect()
+        except (TypeError, RuntimeError):
+            pass  # 信号未连接或对象已销毁
         self.config_manager.config_changed.connect(self._on_config_changed)
 
+        # 初始化设备管理器
         if not self.device_manager:
             self.device_manager = DeviceManager()
-        self.device_manager.work_status_changed.disconnect()
+        # 安全地断开和重新连接信号
+        try:
+            self.device_manager.work_status_changed.disconnect()
+        except (TypeError, RuntimeError):
+            pass
         self.device_manager.work_status_changed.connect(
             self._on_device_work_status_changed
         )
-        self.device_manager.init_status_changed.disconnect()
+        try:
+            self.device_manager.init_status_changed.disconnect()
+        except (TypeError, RuntimeError):
+            pass
         self.device_manager.init_status_changed.connect(
             self._on_device_init_status_changed
         )
         self.device_manager.set_data_callback(self._on_data_received)
+
+    def _init_multiprocess_system(self):
+        """初始化多进程数据采集系统"""
+        try:
+            if not self.multiprocess_system:
+                self.multiprocess_system = MultiProcessDataSystem()
+                
+            if not self.ui_data_reader:
+                self.ui_data_reader = UIDataReader(self.multiprocess_system)
+                # 连接数据更新信号
+                self.multiprocess_system.signals.channel_data_updated.connect(self._on_multiprocess_data_received)
+                self.multiprocess_system.signals.system_error_occurred.connect(self._on_multiprocess_error)
+                
+            logger.info("多进程系统初始化完成")
+        except Exception as e:
+            logger.error(f"多进程系统初始化失败: {str(e)}")
 
     def _init_workers(self):
         """统一初始化所有工作线程"""
@@ -440,6 +483,13 @@ class MainWindow(QMainWindow):
         self.audio_toggle_action.setIcon(QIcon(":/icons/audio-off"))
         self.audio_toggle_action.triggered.connect(self.on_click_audio_toggle)
 
+        self.multiprocess_toggle_action = QAction("多进程模式", self)
+        self.multiprocess_toggle_action.setCheckable(True)
+        self.multiprocess_toggle_action.setToolTip("切换多进程/单进程模式")
+        self.multiprocess_toggle_action.setStatusTip("切换多进程/单进程模式")
+        self.multiprocess_toggle_action.setIcon(QIcon(":/icons/system"))
+        self.multiprocess_toggle_action.triggered.connect(self.on_click_multiprocess_toggle)
+
         self.about_action = QAction("关于", self)
         self.about_action.setToolTip("关于")
         self.about_action.setStatusTip("关于")
@@ -471,6 +521,13 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def on_click_start(self):
+        if self.multiprocess_mode:
+            self._start_multiprocess_acquisition()
+        else:
+            self._start_traditional_acquisition()
+
+    def _start_traditional_acquisition(self):
+        """传统单进程采集模式"""
         if not self.device_manager.device_work_status == DeviceWorkStatus.OPENED:
             QMessageBox.warning(self, "设备未打开", "请先打开设备")
             return
@@ -504,17 +561,69 @@ class MainWindow(QMainWindow):
             self.start_action.setEnabled(False)
             self.stop_action.setEnabled(True)
             self.collect_setting_action.setEnabled(False)
+            self.multiprocess_toggle_action.setEnabled(False)
             logger.info(f"设备启动成功")
         else:
             QMessageBox.warning(self, "设备启动失败", "请检查设备设置")
 
+    def _start_multiprocess_acquisition(self):
+        """多进程采集模式"""
+        try:
+            if not self.multiprocess_system:
+                QMessageBox.warning(self, "多进程系统未初始化", "请重启应用程序")
+                return
+
+            collect_config = self.config_manager.collect_config
+            
+            # 配置多进程系统
+            config = {
+                'scan_rate': collect_config.scan_rate,
+                'point_num_per_scan': collect_config.point_num_per_scan,
+                'pulse_width': collect_config.pulse_width,
+                'channels': [1, 2],  # 双通道
+                'peaks_result1': self.peaks_result1,
+                'peaks_result2': self.peaks_result2,
+                'where1': self.where1,
+                'where2': self.where2
+            }
+            
+            if self.multiprocess_system.start_system(config):
+                # 启动UI数据读取器
+                self.ui_data_reader.start_reading(self.multiprocess_system)
+                
+                # 启动数据处理工作线程（复用现有逻辑）
+                self._start_workers(['data_process'])
+                
+                self.collect_on = True
+                self.collect_start_time = datetime.now()
+                self.start_action.setEnabled(False)
+                self.stop_action.setEnabled(True)
+                self.collect_setting_action.setEnabled(False)
+                self.multiprocess_toggle_action.setEnabled(False)
+                logger.info("多进程数据采集系统启动成功")
+                self.status_bar.showMessage("多进程采集模式已启动")
+            else:
+                QMessageBox.warning(self, "多进程系统启动失败", "请检查系统配置")
+                
+        except Exception as e:
+            logger.error(f"多进程采集启动失败: {str(e)}")
+            QMessageBox.warning(self, "启动失败", f"多进程采集启动失败: {str(e)}")
+
     @Slot()
     def on_click_stop(self):
+        if self.multiprocess_mode:
+            self._stop_multiprocess_acquisition()
+        else:
+            self._stop_traditional_acquisition()
+
+    def _stop_traditional_acquisition(self):
+        """停止传统单进程采集"""
         self.collect_on = False
         self.collect_start_time = None  # 重置采集开始时间
         self.start_action.setEnabled(True)
         self.stop_action.setEnabled(False)
         self.collect_setting_action.setEnabled(True)
+        self.multiprocess_toggle_action.setEnabled(True)
 
         if self.device_manager.stop_acquisition():
             logger.info("设备停止采集")
@@ -522,6 +631,53 @@ class MainWindow(QMainWindow):
             logger.error("设备停止采集失败")
 
         self.stop_workers()
+
+    def _stop_multiprocess_acquisition(self):
+        """停止多进程采集"""
+        try:
+            self.collect_on = False
+            self.collect_start_time = None
+            
+            # 停止UI数据读取器
+            if self.ui_data_reader:
+                self.ui_data_reader.stop_reading()
+            
+            # 停止多进程系统
+            if self.multiprocess_system:
+                self.multiprocess_system.stop_system()
+            
+            # 停止数据处理工作线程
+            self.stop_workers(['data_process'])
+            
+            self.start_action.setEnabled(True)
+            self.stop_action.setEnabled(False)
+            self.collect_setting_action.setEnabled(True)
+            self.multiprocess_toggle_action.setEnabled(True)
+            
+            logger.info("多进程数据采集系统已停止")
+            self.status_bar.showMessage("多进程采集已停止")
+            
+        except Exception as e:
+            logger.error(f"停止多进程采集失败: {str(e)}")
+
+    @Slot()
+    def on_click_multiprocess_toggle(self):
+        """切换多进程/单进程模式"""
+        if self.collect_on:
+            QMessageBox.warning(self, "无法切换", "请先停止当前采集")
+            self.multiprocess_toggle_action.setChecked(self.multiprocess_mode)
+            return
+            
+        self.multiprocess_mode = self.multiprocess_toggle_action.isChecked()
+        
+        if self.multiprocess_mode:
+            self.multiprocess_toggle_action.setText("多进程模式")
+            self.status_bar.showMessage("已切换到多进程模式", 3000)
+            logger.info("切换到多进程模式")
+        else:
+            self.multiprocess_toggle_action.setText("单进程模式")
+            self.status_bar.showMessage("已切换到单进程模式", 3000)
+            logger.info("切换到单进程模式")
 
     @Slot()
     def on_click_collect_setting(self):
@@ -687,6 +843,7 @@ class MainWindow(QMainWindow):
         self.toolbar.addAction(self.plot_setting_action)
         self.toolbar.addSeparator()
         self.toolbar.addAction(self.audio_toggle_action)
+        self.toolbar.addAction(self.multiprocess_toggle_action)
 
         # 创建状态栏
         self.status_bar = QStatusBar()
@@ -736,6 +893,8 @@ class MainWindow(QMainWindow):
         self.channel_tabs = QTabWidget()
         self.channel_tabs.setContentsMargins(0, 0, 0, 0)
         self.channel_tabs.setDocumentMode(True)
+        # 连接通道切换信号
+        self.channel_tabs.currentChanged.connect(self._on_channel_tab_changed)
         self.multi_view_page.layout.addWidget(self.channel_tabs)
 
         # 通道1Tab页
@@ -855,6 +1014,8 @@ class MainWindow(QMainWindow):
         self.single_channel_tabs = QTabWidget()
         self.single_channel_tabs.setContentsMargins(0, 0, 0, 0)
         self.single_channel_tabs.setDocumentMode(True)
+        # 连接单点视图通道切换信号
+        self.single_channel_tabs.currentChanged.connect(self._on_single_channel_tab_changed)
         self.single_view_page.layout.addWidget(self.single_channel_tabs)
 
         # 通道1单点视图Tab页
@@ -1264,6 +1425,69 @@ class MainWindow(QMainWindow):
         """处理音频延迟更新"""
         logger.debug(f"音频延迟: {latency*1000:.1f}ms")
 
+    def _on_multiprocess_data_received(self, channel_id: int, data: list, header_info: dict):
+        """
+        处理多进程系统接收到的数据
+        
+        Args:
+            channel_id: 通道ID
+            data: 数据列表，包含相位和幅值数据
+            header_info: 头部信息，包含数据点数等元数据
+        """
+        try:
+            # 从header_info中获取数据点数
+            points_num = header_info.get('points_num', len(data) if data else 0)
+            logger.debug(f"从多进程系统通道{channel_id}接收到{points_num}点数据")
+            
+            # 将数据转换为numpy数组格式，以兼容原有的数据处理逻辑
+            if data and len(data) > 0:
+                data_array = np.array(data, dtype=np.complex128)
+                # 复用现有的数据处理逻辑
+                self._on_data_received(data_array, points_num)
+            else:
+                logger.warning(f"通道{channel_id}接收到空数据")
+                
+        except Exception as e:
+            logger.error(f"处理多进程数据时发生错误: {e}")
+            self.status_bar.showMessage(f"数据处理错误: {str(e)}", 5000)
+
+    def _on_multiprocess_error(self, error_msg: str):
+        """
+        处理多进程系统错误
+        
+        Args:
+            error_msg: 错误消息
+        """
+        logger.error(f"多进程系统错误: {error_msg}")
+        
+        # 在状态栏显示错误信息
+        self.status_bar.showMessage(f"多进程系统错误: {error_msg}", 10000)
+        
+        # 如果是严重错误，可能需要停止相关工作器或重置系统
+        if "严重" in error_msg or "fatal" in error_msg.lower():
+            logger.critical(f"检测到严重错误，可能需要重启系统: {error_msg}")
+            # 可以在这里添加自动恢复逻辑
+            try:
+                # 停止数据处理工作器以防止进一步的错误
+                if hasattr(self, 'data_process_worker1') and self.data_process_worker1:
+                    if self.data_process_worker1.isRunning():
+                        self.data_process_worker1.stop()
+                        
+                if hasattr(self, 'data_process_worker2') and self.data_process_worker2:
+                    if self.data_process_worker2.isRunning():
+                        self.data_process_worker2.stop()
+                        
+                logger.info("已停止数据处理工作器以响应严重错误")
+                
+            except Exception as e:
+                logger.error(f"处理严重错误时发生异常: {e}")
+        
+        # 更新UI状态以反映错误状态
+        try:
+            self.update_system_status()
+        except Exception as e:
+            logger.error(f"更新系统状态时发生错误: {e}")
+
     def _on_server_started(self, host, port):
         self.status_bar.showMessage(f"TCP服务器已启动，监听 {host}:{port}")
 
@@ -1505,3 +1729,29 @@ class MainWindow(QMainWindow):
         """处理通道2客户端断开连接"""
         logger.info(f"通道2客户端已断开连接: {client_info}")
         self.status_bar.showMessage(f"通道2客户端已断开连接: {client_info}", 3000)
+
+    def _on_channel_tab_changed(self, index: int):
+        """处理多视图通道Tab切换"""
+        try:
+            channel_id = index + 1  # Tab索引转换为通道ID (0->1, 1->2)
+            if self.multiprocess_system and self.multiprocess_system.is_initialized:
+                success = self.multiprocess_system.switch_channel(channel_id)
+                if success:
+                    logger.info(f"多视图切换到通道 {channel_id}")
+                else:
+                    logger.warning(f"多视图通道切换失败: 通道 {channel_id}")
+        except Exception as e:
+            logger.error(f"多视图通道Tab切换异常: {str(e)}")
+
+    def _on_single_channel_tab_changed(self, index: int):
+        """处理单点视图通道Tab切换"""
+        try:
+            channel_id = index + 1  # Tab索引转换为通道ID (0->1, 1->2)
+            if self.multiprocess_system and self.multiprocess_system.is_initialized:
+                success = self.multiprocess_system.switch_channel(channel_id)
+                if success:
+                    logger.info(f"单点视图切换到通道 {channel_id}")
+                else:
+                    logger.warning(f"单点视图通道切换失败: 通道 {channel_id}")
+        except Exception as e:
+            logger.error(f"单点视图通道Tab切换异常: {str(e)}")

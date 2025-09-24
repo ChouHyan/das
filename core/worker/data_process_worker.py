@@ -864,11 +864,7 @@ class DataProcessWorker(QThread):
                     break
 
         logger.info("数据处理线程停止")
-<<<<<<< HEAD
-=======
 
-
-    
     def _allocate_optimized_array(self, shape, dtype=np.float64) -> np.ndarray:
         """使用内存池分配优化数组"""
         start_time = time.perf_counter()
@@ -1140,4 +1136,3 @@ class DataProcessWorker(QThread):
                     break
 
         logger.info("数据处理线程停止")
->>>>>>> 2f86c6f5689bfed48f83171e0185ca77b1a6013c
