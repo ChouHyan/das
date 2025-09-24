@@ -13,10 +13,11 @@ import sys
 import time
 import threading
 import multiprocessing as mp
-from typing import Optional, List, Dict, Any, Callable
+from typing import Optional, List, Dict, Any, Callable, Tuple
 from queue import Queue, Empty
 from PySide6.QtCore import QObject, QTimer, QThread, Signal
 from PySide6.QtWidgets import QApplication
+import numpy as np
 
 from .shared_memory_manager import ChannelSharedMemory
 from .shared_memory_structure import (
@@ -82,6 +83,45 @@ class ChannelDataProcessThread(ChannelWorkerThread):
         self.data_processor = DataProcessWorker()
         self.processed_count = 0
         
+        # 连接数据处理器的信号
+        self.data_processor.amplitude_data_ready.connect(self._on_amplitude_data_ready)
+        self.data_processor.waterfall_data_ready.connect(self._on_waterfall_data_ready)
+        self.data_processor.spectrum_data_ready.connect(self._on_spectrum_data_ready)
+        self.data_processor.waveform_data_ready.connect(self._on_waveform_data_ready)
+        self.data_processor.phase_data_ready.connect(self._on_phase_data_ready)
+        self.data_processor.single_spectrum_data_ready.connect(self._on_single_spectrum_data_ready)
+        self.data_processor.buffer_status.connect(self._on_buffer_status)
+        self.data_processor.error_occurred.connect(self._on_error_occurred)
+        
+        # 启动数据处理器线程
+        self.data_processor.start()
+        
+    def set_config(self, collect_config=None, store_config=None):
+        """
+        设置存储配置
+        
+        Args:
+            collect_config: 采集配置
+            store_config: 存储配置
+        """
+        try:
+            # 更新配置参数
+            if collect_config is not None:
+                self.storage_config['collect_config'] = collect_config
+            if store_config is not None:
+                self.storage_config['store_config'] = store_config
+            
+            # 如果存储器已经创建，更新其配置
+            if hasattr(self, 'storage_worker') and self.storage_worker:
+                self.storage_worker.set_config(
+                    collect_config=collect_config,
+                    store_config=store_config
+                )
+                print(f"通道 {self.channel_id} 存储器配置已更新")
+                
+        except Exception as e:
+            print(f"通道 {self.channel_id} 设置存储配置异常: {str(e)}")
+
     def run(self):
         """线程主循环"""
         self.is_running = True
@@ -93,18 +133,18 @@ class ChannelDataProcessThread(ChannelWorkerThread):
                 data, header = self.shared_memory.read_data(max_samples=2048)
                 
                 if len(data) > 0:
-                    # 处理数据
-                    processed_data = self._process_channel_data(data, header)
+                    # 将数据转换为正确的格式并传递给数据处理器
+                    phase_data, amplitude_data, peaks_result = self._convert_data_format(data, header)
                     
-                    if processed_data:
-                        # 将处理后的数据写回共享内存
-                        self.shared_memory.write_data(processed_data)
-                        self.processed_count += len(processed_data)
+                    if phase_data is not None and amplitude_data is not None and peaks_result is not None:
+                        # 设置数据到数据处理器
+                        self.data_processor.set_data(phase_data, amplitude_data, peaks_result)
+                        self.processed_count += len(data)
                         
                         # 发送处理完成信号
                         if hasattr(self.parent(), 'signals'):
                             self.parent().signals.data_processed.emit(
-                                self.channel_id, len(processed_data)
+                                self.channel_id, len(data)
                             )
                 else:
                     # 没有数据时短暂休眠
@@ -117,36 +157,185 @@ class ChannelDataProcessThread(ChannelWorkerThread):
                     self.channel_id, ErrorCode.PROCESS_CRASH, str(e)
                 )
         finally:
+            # 停止数据处理器
+            self.data_processor.stop()
+            self.data_processor.wait()
             self.is_running = False
             print(f"通道 {self.channel_id} 数据处理线程停止")
     
-    def _process_channel_data(self, data: List[int], header: DataHeader) -> Optional[List[int]]:
+    def set_config(self, collect_config=None, signal_config=None, plot_config=None, where=None):
         """
-        处理通道数据
+        设置数据处理配置
+        
+        Args:
+            collect_config: 采集配置
+            signal_config: 信号配置  
+            plot_config: 绘图配置
+            where: 位置选择参数
+        """
+        try:
+            # 更新配置参数
+            if collect_config is not None:
+                self.process_config['collect_config'] = collect_config
+            if signal_config is not None:
+                self.process_config['signal_config'] = signal_config
+            if plot_config is not None:
+                self.process_config['plot_config'] = plot_config
+            if where is not None:
+                self.process_config['where'] = where
+            
+            # 如果数据处理器已经创建，更新其配置
+            if hasattr(self, 'data_process_worker') and self.data_process_worker:
+                self.data_process_worker.set_config(
+                    collect_config=collect_config,
+                    signal_config=signal_config, 
+                    plot_config=plot_config,
+                    where=where
+                )
+                print(f"通道 {self.channel_id} 数据处理器配置已更新")
+                
+        except Exception as e:
+            print(f"通道 {self.channel_id} 设置数据处理配置异常: {str(e)}")
+
+    def _convert_data_format(self, data: List[int], header: DataHeader) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[Any]]:
+        """
+        将共享内存数据转换为数据处理器需要的格式
         
         Args:
             data: 原始数据
             header: 数据头信息
             
         Returns:
-            Optional[List[int]]: 处理后的数据
+            Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[Any]]: (相位数据, 幅值数据, 峰值结果)
         """
         try:
-            # 根据配置进行数据处理
-            if self.process_config.get('enable_filtering', False):
-                data = self.data_processor.apply_filter(data, self.process_config)
-                
-            if self.process_config.get('enable_calibration', False):
-                data = self.data_processor.apply_calibration(data, self.process_config)
-                
-            if self.process_config.get('enable_phase_extraction', True):
-                data = self.data_processor.extract_phase_amplitude(data, self.process_config)
-                
-            return data
+            import numpy as np
+            from utils.data import PeaksResult
+            
+            # 将数据转换为numpy数组
+            data_array = np.array(data, dtype=np.float64)
+            
+            # 假设数据格式为交替的相位和幅值数据
+            if len(data_array) % 2 != 0:
+                print(f"数据长度不是偶数，无法分离相位和幅值: {len(data_array)}")
+                return None, None, None
+            
+            # 分离相位和幅值数据
+            phase_data = data_array[::2].reshape(-1, 1)  # 偶数索引为相位
+            amplitude_data = data_array[1::2].reshape(-1, 1)  # 奇数索引为幅值
+            
+            # 创建简单的峰值结果（这里需要根据实际情况调整）
+            peak_indices = np.arange(len(phase_data))  # 简单假设所有点都是峰值
+            peaks_result = PeaksResult(
+                peak_indices=peak_indices,
+                peak_values=amplitude_data.flatten(),
+                peak_positions=peak_indices.astype(float)
+            )
+            
+            return phase_data, amplitude_data, peaks_result
             
         except Exception as e:
-            print(f"数据处理异常: {str(e)}")
-            return None
+            print(f"数据格式转换异常: {str(e)}")
+            return None, None, None
+    
+    def _on_amplitude_data_ready(self, data):
+        """处理幅值数据就绪信号"""
+        try:
+            # 将幅值数据写入共享内存的结果区域
+            if hasattr(self.shared_memory, 'write_amplitude_data'):
+                self.shared_memory.write_amplitude_data(data)
+            
+            # 通过父对象的信号发送到UI
+            if hasattr(self.parent(), 'signals'):
+                self.parent().signals.data_processed.emit(
+                    self.channel_id, len(data) if hasattr(data, '__len__') else 1
+                )
+            
+            print(f"通道 {self.channel_id} 幅值数据已处理，数据长度: {len(data) if hasattr(data, '__len__') else 'N/A'}")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理幅值数据异常: {str(e)}")
+    
+    def _on_waterfall_data_ready(self, data):
+        """处理瀑布图数据就绪信号"""
+        try:
+            # 将瀑布图数据写入共享内存的结果区域
+            if hasattr(self.shared_memory, 'write_waterfall_data'):
+                self.shared_memory.write_waterfall_data(data)
+            
+            print(f"通道 {self.channel_id} 瀑布图数据已处理")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理瀑布图数据异常: {str(e)}")
+    
+    def _on_spectrum_data_ready(self, data):
+        """处理频谱数据就绪信号"""
+        try:
+            # 将频谱数据写入共享内存的结果区域
+            if hasattr(self.shared_memory, 'write_spectrum_data'):
+                self.shared_memory.write_spectrum_data(data)
+            
+            print(f"通道 {self.channel_id} 频谱数据已处理")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理频谱数据异常: {str(e)}")
+    
+    def _on_waveform_data_ready(self, data):
+        """处理波形数据就绪信号"""
+        try:
+            # 将波形数据写入共享内存的结果区域
+            if hasattr(self.shared_memory, 'write_waveform_data'):
+                self.shared_memory.write_waveform_data(data)
+            
+            print(f"通道 {self.channel_id} 波形数据已处理")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理波形数据异常: {str(e)}")
+    
+    def _on_phase_data_ready(self, phase_unwrap_unmodified, phase_unwrap_change):
+        """处理相位数据就绪信号"""
+        try:
+            # 将相位数据写入共享内存的结果区域
+            if hasattr(self.shared_memory, 'write_phase_data'):
+                self.shared_memory.write_phase_data(phase_unwrap_unmodified, phase_unwrap_change)
+            
+            print(f"通道 {self.channel_id} 相位数据已处理")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理相位数据异常: {str(e)}")
+    
+    def _on_single_spectrum_data_ready(self, data):
+        """处理单点频谱数据就绪信号"""
+        try:
+            # 将单点频谱数据写入共享内存的结果区域
+            if hasattr(self.shared_memory, 'write_single_spectrum_data'):
+                self.shared_memory.write_single_spectrum_data(data)
+            
+            print(f"通道 {self.channel_id} 单点频谱数据已处理")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理单点频谱数据异常: {str(e)}")
+    
+    def _on_buffer_status(self, buffer_size):
+        """处理缓冲区状态信号"""
+        try:
+            # 更新共享内存中的缓冲区状态信息
+            if hasattr(self.shared_memory, 'update_buffer_status'):
+                self.shared_memory.update_buffer_status(buffer_size)
+            
+            # 如果缓冲区过满，发送警告信号
+            if buffer_size > 0.8:  # 假设80%为警告阈值
+                if hasattr(self.parent(), 'signals'):
+                    self.parent().signals.error_occurred.emit(
+                        self.channel_id, ErrorCode.PROCESS_ERROR, 
+                        f"缓冲区使用率过高: {buffer_size:.1%}"
+                    )
+            
+            print(f"通道 {self.channel_id} 缓冲区状态: {buffer_size:.1%}")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理缓冲区状态异常: {str(e)}")
+    
+    def _on_error_occurred(self, error_msg):
+        """处理错误信号"""
+        print(f"通道 {self.channel_id} 数据处理器错误: {error_msg}")
+        if hasattr(self.parent(), 'signals'):
+            self.parent().signals.error_occurred.emit(
+                self.channel_id, ErrorCode.PROCESS_ERROR, error_msg
+            )
 
 
 class ChannelStorageThread(ChannelWorkerThread):
@@ -168,26 +357,67 @@ class ChannelStorageThread(ChannelWorkerThread):
         self.storage_worker = StorageWorker()
         self.stored_count = 0
         
+        # 连接存储器的信号
+        self.storage_worker.data_saved.connect(self._on_data_saved)
+        self.storage_worker.error_occurred.connect(self._on_error_occurred)
+        self.storage_worker.storage_status.connect(self._on_storage_status)
+        
+        # 配置存储器
+        self._configure_storage_worker()
+        
+        # 启动存储器线程
+        self.storage_worker.start()
+        
+    def set_config(self, collect_config=None, store_config=None):
+        """
+        设置存储配置
+        
+        Args:
+            collect_config: 采集配置
+            store_config: 存储配置
+        """
+        try:
+            # 更新配置参数
+            if collect_config is not None:
+                self.storage_config['collect_config'] = collect_config
+            if store_config is not None:
+                self.storage_config['store_config'] = store_config
+            
+            # 如果存储器已经创建，更新其配置
+            if hasattr(self, 'storage_worker') and self.storage_worker:
+                self.storage_worker.set_config(
+                    collect_config=collect_config,
+                    store_config=store_config
+                )
+                print(f"通道 {self.channel_id} 存储器配置已更新")
+                
+        except Exception as e:
+            print(f"通道 {self.channel_id} 设置存储配置异常: {str(e)}")
+    
     def run(self):
         """线程主循环"""
         self.is_running = True
         print(f"通道 {self.channel_id} 存储线程启动")
         
         try:
-            # 初始化存储
-            if not self.storage_worker.initialize_storage(self.channel_id, self.storage_config):
-                raise Exception("存储初始化失败")
-                
             while not self.stop_requested:
                 # 从共享内存读取数据
-                data, header = self.shared_memory.read_data(max_samples=1024)
+                data, header = self.shared_memory.read_data(max_samples=2048)
                 
                 if len(data) > 0:
-                    # 存储数据
-                    if self.storage_worker.store_data(self.channel_id, data, header):
+                    # 将数据转换为存储格式并保存
+                    storage_data = self._prepare_storage_data(data, header)
+                    
+                    if storage_data:
+                        # 将数据添加到存储队列
+                        self.storage_worker.add_data(storage_data)
                         self.stored_count += len(data)
-                    else:
-                        print(f"通道 {self.channel_id} 数据存储失败")
+                        
+                        # 发送存储完成信号
+                        if hasattr(self.parent(), 'signals'):
+                            self.parent().signals.data_stored.emit(
+                                self.channel_id, len(data)
+                            )
                 else:
                     # 没有数据时短暂休眠
                     self.msleep(10)
@@ -196,22 +426,126 @@ class ChannelStorageThread(ChannelWorkerThread):
             print(f"通道 {self.channel_id} 存储线程异常: {str(e)}")
             if hasattr(self.parent(), 'signals'):
                 self.parent().signals.error_occurred.emit(
-                    self.channel_id, ErrorCode.PROCESS_CRASH, str(e)
+                    self.channel_id, ErrorCode.STORAGE_ERROR, str(e)
                 )
         finally:
-            # 清理存储资源
-            self.storage_worker.cleanup_storage(self.channel_id)
+            # 停止存储器
+            self.storage_worker.stop()
+            self.storage_worker.wait()
             self.is_running = False
             print(f"通道 {self.channel_id} 存储线程停止")
+    
+    def _configure_storage_worker(self):
+        """配置存储器"""
+        try:
+            # 设置存储路径
+            storage_path = self.storage_config.get('storage_path', f'./data/channel_{self.channel_id}')
+            self.storage_worker.set_storage_path(storage_path)
+            
+            # 设置存储格式
+            storage_format = self.storage_config.get('format', 'hdf5')
+            self.storage_worker.set_storage_format(storage_format)
+            
+            # 设置文件大小限制
+            max_file_size = self.storage_config.get('max_file_size_mb', 100)
+            self.storage_worker.set_max_file_size(max_file_size)
+            
+            # 设置压缩选项
+            compression = self.storage_config.get('compression', True)
+            self.storage_worker.set_compression(compression)
+            
+            # 设置其他配置
+            if 'buffer_size' in self.storage_config:
+                self.storage_worker.set_buffer_size(self.storage_config['buffer_size'])
+                
+        except Exception as e:
+            print(f"配置存储器异常: {str(e)}")
+    
+    def _prepare_storage_data(self, data: List[int], header: DataHeader) -> Optional[Dict[str, Any]]:
+        """
+        准备存储数据
+        
+        Args:
+            data: 原始数据
+            header: 数据头信息
+            
+        Returns:
+            Optional[Dict[str, Any]]: 准备好的存储数据
+        """
+        try:
+            import numpy as np
+            from datetime import datetime
+            
+            # 创建存储数据结构
+            storage_data = {
+                'channel_id': self.channel_id,
+                'timestamp': datetime.now().isoformat(),
+                'sample_rate': header.sample_rate if header else 1000000,  # 默认1MHz
+                'data_type': 'raw_iq',
+                'data': np.array(data, dtype=np.complex64),  # 假设是IQ数据
+                'metadata': {
+                    'sequence_number': header.sequence_number if header else 0,
+                    'data_length': len(data),
+                    'processing_flags': header.processing_flags if header else 0,
+                    'error_flags': header.error_flags if header else 0
+                }
+            }
+            
+            return storage_data
+            
+        except Exception as e:
+            print(f"准备存储数据异常: {str(e)}")
+            return None
+    
+    def _on_data_saved(self, file_path, data_count):
+        """处理数据保存完成信号"""
+        print(f"通道 {self.channel_id} 数据已保存到: {file_path}, 数据量: {data_count}")
+        
+    def _on_error_occurred(self, error_msg):
+        """处理存储错误信号"""
+        print(f"通道 {self.channel_id} 存储器错误: {error_msg}")
+        if hasattr(self.parent(), 'signals'):
+            self.parent().signals.error_occurred.emit(
+                self.channel_id, ErrorCode.STORAGE_ERROR, error_msg
+            )
+    
+    def _on_storage_status(self, status_info):
+        """处理存储状态信号"""
+        try:
+            # 更新共享内存中的存储状态信息
+            if hasattr(self.shared_memory, 'update_storage_status'):
+                self.shared_memory.update_storage_status(status_info)
+            
+            # 检查存储状态并发送相应信号
+            if isinstance(status_info, dict):
+                # 检查磁盘空间
+                if 'disk_space_left' in status_info and status_info['disk_space_left'] < 0.1:  # 小于10%
+                    if hasattr(self.parent(), 'signals'):
+                        self.parent().signals.error_occurred.emit(
+                            self.channel_id, ErrorCode.STORAGE_ERROR, 
+                            f"磁盘空间不足: {status_info['disk_space_left']:.1%}"
+                        )
+                
+                # 检查写入速度
+                if 'write_speed' in status_info:
+                    print(f"通道 {self.channel_id} 存储写入速度: {status_info['write_speed']:.2f} MB/s")
+                
+                # 检查文件数量
+                if 'file_count' in status_info:
+                    print(f"通道 {self.channel_id} 已存储文件数: {status_info['file_count']}")
+            
+            print(f"通道 {self.channel_id} 存储状态已更新: {status_info}")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理存储状态异常: {str(e)}")
 
 
 class ChannelNetworkThread(ChannelWorkerThread):
-    """通道网络线程"""
+    """通道网络传输线程"""
     
-    def __init__(self, channel_id: int, shared_memory: ChannelSharedMemory,
+    def __init__(self, channel_id: int, shared_memory: ChannelSharedMemory, 
                  network_config: Dict[str, Any], parent=None):
         """
-        初始化网络线程
+        初始化网络传输线程
         
         Args:
             channel_id: 通道ID
@@ -224,41 +558,223 @@ class ChannelNetworkThread(ChannelWorkerThread):
         self.network_worker = NetworkWorker()
         self.sent_count = 0
         
+        # 连接网络器的信号
+        self.network_worker.data_sent.connect(self._on_data_sent)
+        self.network_worker.connection_status_changed.connect(self._on_connection_status_changed)
+        self.network_worker.error_occurred.connect(self._on_error_occurred)
+        self.network_worker.network_stats.connect(self._on_network_stats)
+        
+        # 配置网络器
+        self._configure_network_worker()
+        
+        # 启动网络器线程
+        self.network_worker.start()
+        
+    def set_config(self, collect_config=None, network_config=None, store_config=None):
+        """
+        设置网络配置
+        
+        Args:
+            collect_config: 采集配置
+            network_config: 网络配置
+            store_config: 存储配置
+        """
+        try:
+            # 更新配置参数
+            if collect_config is not None:
+                self.network_config['collect_config'] = collect_config
+            if network_config is not None:
+                self.network_config['network_config'] = network_config
+            if store_config is not None:
+                self.network_config['store_config'] = store_config
+            
+            # 如果网络器已经创建，更新其配置
+            if hasattr(self, 'network_worker') and self.network_worker:
+                self.network_worker.set_config(
+                    collect_config=collect_config,
+                    network_config=network_config,
+                    store_config=store_config
+                )
+                print(f"通道 {self.channel_id} 网络器配置已更新")
+                
+        except Exception as e:
+            print(f"通道 {self.channel_id} 设置网络配置异常: {str(e)}")
+    
     def run(self):
         """线程主循环"""
         self.is_running = True
-        print(f"通道 {self.channel_id} 网络线程启动")
+        print(f"通道 {self.channel_id} 网络传输线程启动")
         
         try:
-            # 初始化网络连接
-            if not self.network_worker.initialize_connection(self.channel_id, self.network_config):
-                raise Exception("网络连接初始化失败")
-                
             while not self.stop_requested:
                 # 从共享内存读取数据
-                data, header = self.shared_memory.read_data(max_samples=512)
+                data, header = self.shared_memory.read_data(max_samples=1024)
                 
                 if len(data) > 0:
-                    # 发送数据
-                    if self.network_worker.send_data(self.channel_id, data, header):
+                    # 将数据转换为网络传输格式并发送
+                    network_data = self._prepare_network_data(data, header)
+                    
+                    if network_data:
+                        # 将数据添加到发送队列
+                        self.network_worker.send_data(network_data)
                         self.sent_count += len(data)
-                    else:
-                        print(f"通道 {self.channel_id} 网络发送失败")
+                        
+                        # 发送传输完成信号
+                        if hasattr(self.parent(), 'signals'):
+                            self.parent().signals.data_sent.emit(
+                                self.channel_id, len(data)
+                            )
                 else:
                     # 没有数据时短暂休眠
-                    self.msleep(20)
+                    self.msleep(5)
                     
         except Exception as e:
-            print(f"通道 {self.channel_id} 网络线程异常: {str(e)}")
+            print(f"通道 {self.channel_id} 网络传输线程异常: {str(e)}")
             if hasattr(self.parent(), 'signals'):
                 self.parent().signals.error_occurred.emit(
-                    self.channel_id, ErrorCode.PROCESS_CRASH, str(e)
+                    self.channel_id, ErrorCode.NETWORK_ERROR, str(e)
                 )
         finally:
-            # 清理网络资源
-            self.network_worker.cleanup_connection(self.channel_id)
+            # 停止网络器
+            self.network_worker.stop()
+            self.network_worker.wait()
             self.is_running = False
-            print(f"通道 {self.channel_id} 网络线程停止")
+            print(f"通道 {self.channel_id} 网络传输线程停止")
+    
+    def _configure_network_worker(self):
+        """配置网络器"""
+        try:
+            # 设置服务器地址和端口
+            server_host = self.network_config.get('server_host', 'localhost')
+            server_port = self.network_config.get('server_port', 8080)
+            self.network_worker.set_server_address(server_host, server_port)
+            
+            # 设置协议类型
+            protocol = self.network_config.get('protocol', 'tcp')
+            self.network_worker.set_protocol(protocol)
+            
+            # 设置连接超时
+            timeout = self.network_config.get('timeout', 30)
+            self.network_worker.set_timeout(timeout)
+            
+            # 设置重连参数
+            max_retries = self.network_config.get('max_retries', 3)
+            retry_interval = self.network_config.get('retry_interval', 5)
+            self.network_worker.set_retry_params(max_retries, retry_interval)
+            
+            # 设置数据格式
+            data_format = self.network_config.get('data_format', 'json')
+            self.network_worker.set_data_format(data_format)
+            
+            # 设置压缩选项
+            compression = self.network_config.get('compression', False)
+            self.network_worker.set_compression(compression)
+            
+            # 设置其他配置
+            if 'buffer_size' in self.network_config:
+                self.network_worker.set_buffer_size(self.network_config['buffer_size'])
+                
+            if 'batch_size' in self.network_config:
+                self.network_worker.set_batch_size(self.network_config['batch_size'])
+                
+        except Exception as e:
+            print(f"配置网络器异常: {str(e)}")
+    
+    def _prepare_network_data(self, data: List[int], header: DataHeader) -> Optional[Dict[str, Any]]:
+        """
+        准备网络传输数据
+        
+        Args:
+            data: 原始数据
+            header: 数据头信息
+            
+        Returns:
+            Optional[Dict[str, Any]]: 准备好的网络数据
+        """
+        try:
+            import numpy as np
+            from datetime import datetime
+            
+            # 创建网络传输数据结构
+            network_data = {
+                'channel_id': self.channel_id,
+                'timestamp': datetime.now().isoformat(),
+                'sequence_number': header.sequence_number if header else 0,
+                'sample_rate': header.sample_rate if header else 1000000,
+                'data_type': 'raw_samples',
+                'data_length': len(data),
+                'data': data,  # 原始数据列表
+                'metadata': {
+                    'processing_flags': header.processing_flags if header else 0,
+                    'error_flags': header.error_flags if header else 0,
+                    'checksum': sum(data) % 65536  # 简单校验和
+                }
+            }
+            
+            return network_data
+            
+        except Exception as e:
+            print(f"准备网络数据异常: {str(e)}")
+            return None
+    
+    def _on_data_sent(self, data_size, destination):
+        """处理数据发送完成信号"""
+        print(f"通道 {self.channel_id} 数据已发送到: {destination}, 数据量: {data_size} 字节")
+        
+    def _on_connection_status_changed(self, connected, address):
+        """处理连接状态变化信号"""
+        status = "已连接" if connected else "已断开"
+        print(f"通道 {self.channel_id} 网络连接状态: {status} ({address})")
+        
+        if hasattr(self.parent(), 'signals'):
+            self.parent().signals.network_status_changed.emit(
+                self.channel_id, connected, address
+            )
+    
+    def _on_error_occurred(self, error_msg):
+        """处理网络错误信号"""
+        print(f"通道 {self.channel_id} 网络器错误: {error_msg}")
+        if hasattr(self.parent(), 'signals'):
+            self.parent().signals.error_occurred.emit(
+                self.channel_id, ErrorCode.NETWORK_ERROR, error_msg
+            )
+    
+    def _on_network_stats(self, stats):
+        """处理网络统计信号"""
+        try:
+            # 更新共享内存中的网络统计信息
+            if hasattr(self.shared_memory, 'update_network_stats'):
+                self.shared_memory.update_network_stats(stats)
+            
+            # 检查网络统计并发送相应信号
+            if isinstance(stats, dict):
+                # 检查发送速度
+                if 'send_speed' in stats:
+                    print(f"通道 {self.channel_id} 网络发送速度: {stats['send_speed']:.2f} KB/s")
+                
+                # 检查连接状态
+                if 'connection_count' in stats:
+                    print(f"通道 {self.channel_id} 活跃连接数: {stats['connection_count']}")
+                
+                # 检查发送失败率
+                if 'error_rate' in stats and stats['error_rate'] > 0.1:  # 错误率超过10%
+                    if hasattr(self.parent(), 'signals'):
+                        self.parent().signals.error_occurred.emit(
+                            self.channel_id, ErrorCode.NETWORK_ERROR, 
+                            f"网络发送错误率过高: {stats['error_rate']:.1%}"
+                        )
+                
+                # 检查数据包丢失率
+                if 'packet_loss' in stats and stats['packet_loss'] > 0.05:  # 丢包率超过5%
+                    print(f"通道 {self.channel_id} 网络丢包率: {stats['packet_loss']:.1%}")
+                
+                # 检查延迟
+                if 'latency' in stats and stats['latency'] > 100:  # 延迟超过100ms
+                    print(f"通道 {self.channel_id} 网络延迟: {stats['latency']:.1f}ms")
+            
+            print(f"通道 {self.channel_id} 网络统计已更新: {stats}")
+        except Exception as e:
+            print(f"通道 {self.channel_id} 处理网络统计异常: {str(e)}")
 
 
 class ChannelProcessWorker(QObject):

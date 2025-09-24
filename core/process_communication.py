@@ -133,9 +133,9 @@ class ProcessCommunicationManager(QObject):
             return False
             
         try:
-            # 创建进程
+            # 创建进程，使用静态方法避免序列化问题
             process = mp.Process(
-                target=self._run_channel_process,
+                target=ProcessCommunicationManager._run_channel_process_static,
                 args=(
                     channel_id,
                     self.channel_configs[channel_id],
@@ -337,14 +337,17 @@ class ProcessCommunicationManager(QObject):
         except Exception as e:
             print(f"进程通信管理器清理异常: {str(e)}")
     
-    def _run_channel_process(self, channel_id: int, 
-                           channel_config: ChannelMemoryConfig,
-                           process_config: Dict[str, Any],
-                           command_queue: mp.Queue,
-                           status_queue: mp.Queue,
-                           stop_event: mp.Event):
+    @staticmethod
+    def _run_channel_process_static(
+        channel_id: int,
+        channel_config: Dict[str, Any],
+        process_config: Dict[str, Any],
+        command_queue: mp.Queue,
+        status_queue: mp.Queue,
+        stop_event: mp.Event
+    ):
         """
-        通道进程主函数
+        通道进程的主函数（静态方法，避免序列化问题）
         
         Args:
             channel_id: 通道ID
@@ -355,82 +358,50 @@ class ProcessCommunicationManager(QObject):
             stop_event: 停止事件
         """
         try:
-            # 导入通道处理器（避免循环导入）
+            # 导入必要的模块
             from .channel_process_worker import ChannelProcessWorker
             from PySide6.QtWidgets import QApplication
+            import sys
             
-            # 创建Qt应用程序实例
+            # 创建QApplication实例（每个进程需要独立的实例）
             app = QApplication.instance()
             if app is None:
                 app = QApplication(sys.argv)
             
-            # 创建通道处理器
-            worker = ChannelProcessWorker(channel_config, process_config)
+            # 创建通道处理工作器
+            worker = ChannelProcessWorker(
+                channel_config=channel_config,
+                process_config=process_config
+            )
             
-            # 初始化处理器
-            if not worker.initialize():
-                status_queue.put(ProcessMessage(
-                    MessageType.ERROR,
-                    channel_id,
-                    data={'error': '处理器初始化失败'}
-                ))
-                return
+            # 发送初始化状态
+            status_queue.put({
+                'type': 'status',
+                'channel_id': channel_id,
+                'status': 'initialized',
+                'timestamp': time.time()
+            })
             
-            # 发送初始化完成状态
-            status_queue.put(ProcessMessage(
-                MessageType.STATUS,
-                channel_id,
-                data={'status': 'initialized'}
-            ))
+            print(f"通道 {channel_id} 进程工作器初始化完成")
             
-            # 主循环
-            while not stop_event.is_set():
-                try:
-                    # 处理命令
-                    try:
-                        message = command_queue.get(timeout=0.1)
-                        self._handle_process_command(worker, message, status_queue)
-                    except Empty:
-                        pass
-                    
-                    # 处理Qt事件
-                    app.processEvents()
-                    
-                    # 定期发送状态更新
-                    if time.time() % 5 < 0.1:  # 每5秒发送一次状态
-                        status_info = worker.get_status()
-                        status_queue.put(ProcessMessage(
-                            MessageType.STATUS,
-                            channel_id,
-                            data=status_info
-                        ))
-                    
-                    time.sleep(0.01)
-                    
-                except Exception as e:
-                    status_queue.put(ProcessMessage(
-                        MessageType.ERROR,
-                        channel_id,
-                        data={'error': str(e)}
-                    ))
-                    break
+            # 启动事件循环
+            app.exec()
             
         except Exception as e:
+            print(f"通道 {channel_id} 进程运行异常: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            
+            # 发送错误状态
             try:
-                status_queue.put(ProcessMessage(
-                    MessageType.ERROR,
-                    channel_id,
-                    data={'error': f'进程异常: {str(e)}'}
-                ))
+                status_queue.put({
+                    'type': 'error',
+                    'channel_id': channel_id,
+                    'error': str(e),
+                    'timestamp': time.time()
+                })
             except:
                 pass
-        finally:
-            # 清理资源
-            try:
-                worker.cleanup()
-            except:
-                pass
-            print(f"通道 {channel_id} 进程退出")
     
     def _handle_process_command(self, worker, message: ProcessMessage, 
                               status_queue: mp.Queue):
@@ -521,25 +492,44 @@ class ProcessCommunicationManager(QObject):
                 
             time.sleep(0.01)
     
-    def _handle_status_message(self, message: ProcessMessage):
+    def _handle_status_message(self, message):
         """
         处理状态消息
         
         Args:
-            message: 状态消息
+            message: 状态消息（可能是dict或ProcessMessage对象）
         """
         try:
-            if message.message_type == MessageType.STATUS:
-                self.process_status_changed.emit(message.channel_id, 0)
-                self.process_data_updated.emit(message.channel_id, message.data or {})
+            # 处理字典格式的消息（从子进程发送的简单字典）
+            if isinstance(message, dict):
+                message_type = message.get('type', '')
+                channel_id = message.get('channel_id', 0)
                 
-            elif message.message_type == MessageType.ERROR:
-                error_info = message.data or {}
-                self.process_error_occurred.emit(
-                    message.channel_id,
-                    ErrorCode.PROCESS_CRASH,
-                    error_info.get('error', '未知错误')
-                )
-                
+                if message_type == 'status':
+                    self.process_status_changed.emit(channel_id, 0)
+                    self.process_data_updated.emit(channel_id, message)
+                    
+                elif message_type == 'error':
+                    error_msg = message.get('error', '未知错误')
+                    self.process_error_occurred.emit(
+                        channel_id,
+                        ErrorCode.PROCESS_CRASH,
+                        error_msg
+                    )
+                    
+            # 处理ProcessMessage对象格式的消息
+            elif hasattr(message, 'message_type'):
+                if message.message_type == MessageType.STATUS:
+                    self.process_status_changed.emit(message.channel_id, 0)
+                    self.process_data_updated.emit(message.channel_id, message.data or {})
+                    
+                elif message.message_type == MessageType.ERROR:
+                    error_info = message.data or {}
+                    self.process_error_occurred.emit(
+                        message.channel_id,
+                        ErrorCode.PROCESS_CRASH,
+                        error_info.get('error', '未知错误')
+                    )
+                    
         except Exception as e:
             print(f"处理状态消息异常: {str(e)}")

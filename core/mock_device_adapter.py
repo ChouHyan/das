@@ -77,7 +77,7 @@ class MockCollectWorker(QThread):
         data = []
         for ch in range(self.channel_count):
             # 每个通道不同频率的正弦波
-            freq = 50 + ch * 25  # 50Hz, 75Hz, ...
+            freq = 10000  # 50Hz, 75Hz, ...
             amplitude = 1000 + ch * 500  # 不同幅度
             
             # 正弦波 + 随机噪声
